@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vitrina de Cercanía — Comercio de Barrio</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <header class="topbar">
+        <div class="container topbar-inner">
+            <div class="brand">
+                <span class="brand-badge">Barrio</span>
+                <div>
+                    <h1>Vitrina Presencial</h1>
+                    <span class="brand-sub">Comercio local a pasos de tu casa</span>
+                </div>
+            </div>
+            <nav class="role-switch" aria-label="Selector de rol">
+                <a href="{{ url_for('index') }}" class="nav-btn {% if request.endpoint == 'index' %}active{% endif %}">
+                    Soy Cliente
+                </a>
+                <a href="{{ url_for('comerciante') }}" class="nav-btn {% if request.endpoint == 'comerciante' %}active{% endif %}">
+                    Soy Comerciante
+                </a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="alerts">
+                    {% for category, message in messages %}
+                        {% set cat = category if category in ['success', 'warning', 'danger'] else 'success' %}
+                        <div class="alert alert-{{ cat }}">
+                            <span class="alert-badge">
+                                {% if cat == 'success' %}Éxito{% elif cat == 'warning' %}Aviso{% else %}No válido{% endif %}
+                            </span>
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>Plataforma de Comercio de Cercanía y Vitrina Presencial · Retiro en mostrador sin intermediarios</p>
+        </div>
+    </footer>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

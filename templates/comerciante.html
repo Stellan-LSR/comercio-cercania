@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="merchant-grid">
+    <!-- Bloque 1: Validar / Canjear QR en Mostrador (HU7) -->
+    <section class="panel-card">
+        <h2>Canjear cupón en mostrador</h2>
+        <p class="panel-sub">Escaneá el QR con la cámara o ingresá el código para registrar la venta.</p>
+
+        <button type="button" id="btn-scan-qr" class="btn-secondary scan-btn">
+            Escanear QR con cámara
+        </button>
+
+        <div id="qr-reader-wrap" class="qr-reader-wrap" hidden>
+            <div id="qr-reader"></div>
+            <button type="button" id="btn-stop-scan" class="btn-secondary stop-scan-btn">
+                Cerrar cámara
+            </button>
+        </div>
+
+        <form method="post" action="{{ url_for('comerciante') }}" id="redeem-form" class="stack-form">
+            <input type="hidden" name="accion" value="canjear">
+            <label for="codigo_qr">Código del cupón</label>
+            <input type="text" id="codigo_qr" name="codigo_qr" placeholder="Ej: CUP-A1B2C3D4" required class="input-code">
+            <button type="submit" class="btn-success">Confirmar y Canjear</button>
+        </form>
+    </section>
+
+    <!-- Bloque 2: Publicar Oferta Flash en pocos pasos (HU6) -->
+    <section class="panel-card">
+        <h2>Publicar nueva oferta</h2>
+        <p class="panel-sub">Cargá una promoción rápida con precios visibles para atraer vecinos cercanos.</p>
+
+        <form method="post" action="{{ url_for('comerciante') }}" class="stack-form">
+            <input type="hidden" name="accion" value="publicar">
+
+            <label for="comercio_id">Comercio</label>
+            <select id="comercio_id" name="comercio_id" required>
+                {% for c in comercios %}
+                    <option value="{{ c.id }}">{{ c.nombre }} ({{ c.rubro }} · {{ c.distancia_min }} min)</option>
+                {% endfor %}
+            </select>
+
+            <label for="titulo">Producto o promo</label>
+            <input type="text" id="titulo" name="titulo" placeholder="Ej: 2x1 en gaseosas 1.5L" required>
+
+            <div class="row-2">
+                <div>
+                    <label for="etiqueta_promo">Etiqueta destacada</label>
+                    <input type="text" id="etiqueta_promo" name="etiqueta_promo" placeholder="Ej: 30% OFF o 2x1" required>
+                </div>
+                <div>
+                    <label for="stock_disponible">Cupos / Stock</label>
+                    <input type="number" id="stock_disponible" name="stock_disponible" min="1" value="10" required>
+                </div>
+            </div>
+
+            <div class="row-2">
+                <div>
+                    <label for="precio_original">Precio antes ($)</label>
+                    <input type="number" id="precio_original" name="precio_original" min="0" step="1" placeholder="Ej: 4500">
+                </div>
+                <div>
+                    <label for="precio_promo">Precio oferta ($)</label>
+                    <input type="number" id="precio_promo" name="precio_promo" min="0" step="1" placeholder="Ej: 2990">
+                </div>
+            </div>
+
+            <label class="checkbox-row">
+                <input type="checkbox" name="es_corta_duracion">
+                <span>Es oferta de pocas horas (último momento)</span>
+            </label>
+
+            <button type="submit" class="btn-primary">Publicar Oferta</button>
+        </form>
+    </section>
+</div>
+
+<!-- Bloque 3: Alta rápida de nuevo comercio de barrio -->
+<section class="panel-card add-store-card">
+    <div class="store-form-head">
+        <div>
+            <h2>Sumar un nuevo comercio del barrio</h2>
+            <p class="panel-sub">Registrá un local cercano para que pueda publicar sus propias ofertas.</p>
+        </div>
+        <span class="store-count-badge">{{ comercios|length }} comercios activos</span>
+    </div>
+
+    <form method="post" action="{{ url_for('comerciante') }}" class="inline-store-form">
+        <input type="hidden" name="accion" value="crear_comercio">
+        <div>
+            <label for="nombre_comercio">Nombre del local</label>
+            <input type="text" id="nombre_comercio" name="nombre_comercio" placeholder="Ej: Panadería La Espiga" required>
+        </div>
+        <div>
+            <label for="rubro_comercio">Rubro</label>
+            <input type="text" id="rubro_comercio" name="rubro_comercio" placeholder="Ej: Panadería, Verdulería..." required>
+        </div>
+        <div>
+            <label for="distancia_min">Distancia a pie (min)</label>
+            <input type="number" id="distancia_min" name="distancia_min" min="1" max="60" value="6" required>
+        </div>
+        <div class="inline-btn-wrap">
+            <button type="submit" class="btn-primary">Registrar Comercio</button>
+        </div>
+    </form>
+</section>
+
+<!-- Bloque 4: Rendimiento de ofertas (HU8) -->
+<section class="panel-card stats-section">
+    <h2>Rendimiento de mis ofertas</h2>
+    <p class="panel-sub">Seguimiento en tiempo real de interés y conversiones en mostrador.</p>
+
+    <div class="kpi-strip">
+        <div class="kpi-box">
+            <span class="kpi-label">Vistas totales</span>
+            <strong class="kpi-value">{{ resumen.total_vistas }}</strong>
+        </div>
+        <div class="kpi-box">
+            <span class="kpi-label">Reservas activas</span>
+            <strong class="kpi-value">{{ resumen.total_reservados }}</strong>
+        </div>
+        <div class="kpi-box kpi-highlight">
+            <span class="kpi-label">Canjes en mostrador</span>
+            <strong class="kpi-value">{{ resumen.total_canjes }}</strong>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table class="stats-table">
+            <thead>
+                <tr>
+                    <th>Oferta</th>
+                    <th>Comercio</th>
+                    <th>Promo / Precio</th>
+                    <th>Stock</th>
+                    <th>Vistas</th>
+                    <th>Reservados</th>
+                    <th>Canjeados</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for o in ofertas %}
+                <tr>
+                    <td><strong>{{ o.titulo }}</strong></td>
+                    <td>{{ o.comercio_nombre }}</td>
+                    <td>
+                        <span class="promo-badge">{{ o.etiqueta_promo }}</span>
+                        {% if o.precio_promo %}
+                            <span class="table-price">${{ "%.0f"|format(o.precio_promo) }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ o.stock_disponible }}</td>
+                    <td>{{ o.vistas }}</td>
+                    <td>{{ o.reservas_activas }}</td>
+                    <td><strong>{{ o.canjes }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+    const btnScan = document.getElementById("btn-scan-qr");
+    const btnStop = document.getElementById("btn-stop-scan");
+    const readerWrap = document.getElementById("qr-reader-wrap");
+    const inputCode = document.getElementById("codigo_qr");
+    const redeemForm = document.getElementById("redeem-form");
+    let html5QrCode = null;
+
+    async function detenerCamara() {
+        if (html5QrCode && html5QrCode.isScanning) {
+            await html5QrCode.stop();
+        }
+        readerWrap.hidden = true;
+        btnScan.hidden = false;
+    }
+
+    btnScan.addEventListener("click", async () => {
+        readerWrap.hidden = false;
+        btnScan.hidden = true;
+
+        html5QrCode = new Html5Qrcode("qr-reader");
+        try {
+            await html5QrCode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 220, height: 220 } },
+                async (decodedText) => {
+                    inputCode.value = decodedText.trim().toUpperCase();
+                    await detenerCamara();
+                    redeemForm.submit();
+                }
+            );
+        } catch (err) {
+            alert("No se pudo acceder a la cámara. Verificá los permisos o ingresá el código manualmente.");
+            readerWrap.hidden = true;
+            btnScan.hidden = false;
+        }
+    });
+
+    btnStop.addEventListener("click", detenerCamara);
+</script>
+{% endblock %}

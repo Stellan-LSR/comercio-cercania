@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="hero-card">
+    <h2>Ofertas cerca de tu casa</h2>
+    <p>Reservá tu cupón digital gratis y retiralo en el mostrador dentro de las próximas 24 horas.</p>
+
+    <form method="get" action="{{ url_for('index') }}" class="filters">
+        <a href="{{ url_for('index') }}" class="chip {% if not max_min and not solo_cortas %}chip-active{% endif %}">
+            Todas las ofertas
+        </a>
+        <a href="{{ url_for('index', max_min=15) }}" class="chip {% if max_min == 15 %}chip-active{% endif %}">
+            A menos de 15 min
+        </a>
+        <a href="{{ url_for('index', cortas=1) }}" class="chip {% if solo_cortas %}chip-active{% endif %}">
+            Últimas horas
+        </a>
+    </form>
+</section>
+
+<!-- Sección persistente: Mis cupones activos -->
+{% if mis_cupones %}
+<section class="my-coupons-section">
+    <div class="section-head">
+        <h3>Mis cupones listos para mostrador ({{ mis_cupones|length }})</h3>
+        <span class="qr-hint">Vigencia 24 hs</span>
+    </div>
+    <div class="coupons-strip">
+        {% for c in mis_cupones %}
+        <div class="qr-card coupon-item">
+            <span class="qr-tag">{{ c.comercio_nombre }} · {{ c.etiqueta_promo }}</span>
+            <h4>{{ c.titulo }}</h4>
+            {% if c.precio_promo %}
+                <p class="coupon-price">Pagás en caja: <strong>${{ "%.0f"|format(c.precio_promo) }}</strong></p>
+            {% endif %}
+            <div class="qr-box js-qrcode" data-code="{{ c.codigo_qr }}"></div>
+            <p class="qr-code-text">{{ c.codigo_qr }}</p>
+            <p class="qr-hint">Vence: {{ c.vence_en.strftime('%d/%m %H:%M') }}</p>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<section class="offers-grid">
+    {% if ofertas %}
+        {% for oferta in ofertas %}
+        <article class="offer-card">
+            <div>
+                <div class="offer-top">
+                    <span class="promo-badge">{{ oferta.etiqueta_promo }}</span>
+                    {% if oferta.es_corta_duracion %}
+                        <span class="flash-badge">Pocas horas</span>
+                    {% endif %}
+                </div>
+
+                <h3 class="offer-title">{{ oferta.titulo }}</h3>
+                <p class="store-info">
+                    <strong>{{ oferta.comercio_nombre }}</strong> · {{ oferta.rubro }}
+                </p>
+
+                {% if oferta.precio_promo or oferta.precio_original %}
+                <div class="price-row">
+                    {% if oferta.precio_original %}
+                        <span class="price-old">${{ "%.0f"|format(oferta.precio_original) }}</span>
+                    {% endif %}
+                    {% if oferta.precio_promo %}
+                        <span class="price-now">${{ "%.0f"|format(oferta.precio_promo) }}</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div>
+                <div class="offer-meta">
+                    <span>A {{ oferta.distancia_min }} min caminando</span>
+                    <span>Quedan <strong>{{ oferta.stock_disponible }}</strong></span>
+                </div>
+
+                <div class="offer-detail-box" id="detail-{{ oferta.id }}" hidden>
+                    <p><strong>Retiro:</strong> En mostrador presentando el QR (vigencia 24 hs).</p>
+                    <p class="views-label">Vistas de vecinos: <span id="views-{{ oferta.id }}">{{ oferta.vistas }}</span></p>
+                </div>
+
+                <div class="offer-actions">
+                    <button type="button" class="btn-secondary btn-detail" data-id="{{ oferta.id }}">
+                        Ver detalle
+                    </button>
+                    <form method="post" action="{{ url_for('reservar', oferta_id=oferta.id) }}">
+                        <button type="submit" class="btn-primary">
+                            Reservar con QR
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    {% else %}
+        <div class="empty-state">
+            <p>No hay ofertas disponibles con ese filtro en este momento.</p>
+            <a href="{{ url_for('index') }}" class="btn-secondary">Ver todas las ofertas</a>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+    document.querySelectorAll(".js-qrcode").forEach((el) => {
+        if (el.dataset.code) {
+            new QRCode(el, {
+                text: el.dataset.code,
+                width: 150,
+                height: 150,
+                colorDark: "#111827",
+                colorLight: "#ffffff"
+            });
+        }
+    });
+
+    document.querySelectorAll(".btn-detail").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const id = btn.dataset.id;
+            const box = document.getElementById(`detail-${id}`);
+            const viewsSpan = document.getElementById(`views-${id}`);
+
+            if (!box.hidden) {
+                box.hidden = true;
+                btn.textContent = "Ver detalle";
+                return;
+            }
+
+            box.hidden = false;
+            btn.textContent = "Ocultar detalle";
+
+            if (!btn.dataset.counted) {
+                const res = await fetch(`/ver/${id}`, { method: "POST" });
+                if (res.ok) {
+                    const data = await res.json();
+                    viewsSpan.textContent = data.vistas;
+                    btn.dataset.counted = "1";
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}
